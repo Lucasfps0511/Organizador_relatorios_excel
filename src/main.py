@@ -12,21 +12,21 @@ PRODUTOS_CATEGORIAS = {
 }
 raiz_projeto = Path(__file__).resolve().parent.parent # diretório raiz do projeto; 
 planilha = raiz_projeto / "data" / "vendas_baguncadas.xlsx" # caminho da planilha de vendas baguncadas;
+planilha_limpa = raiz_projeto / "data" / "saida" / "vendas_limpas.xlsx" # caminho da planilha de vendas limpas, que será criada na pasta saida;
 
 def main():
-    df = pd.read_excel(planilha) # lê a planilha de vendas baguncadas; #df = dataframe, que é uma estrutura de dados em pandas que representa uma planilha de dados;
     print("\nIniciando o organizador de relatórios Excel...")
+    df = pd.read_excel(planilha) # lê a planilha de vendas bagunçadas;
     df = padronizar_textos(df)
-    print(f"\n\nConferindo se os textos das colunas 'Produto' e 'Categoria' estão padronizados: \n\n {df['Produto'].value_counts()}\n\n{df['Categoria'].value_counts()}")
     df = limpar_precos(df)
-    print(f"\n\nConferindo se os preços das colunas 'Preço' estão limpos: \n\n {df['Preço'].dtype}")
-    print(f"\n\n Coluna 'preço' no geral: \n{df['Preço']}")
     df = padronizar_datas(df)
-    print(f"\n\n Conferindo as datas da coluna 'Data': {df['Data']}")
-    print(f"\n Qual o tipo? {df['Data'].dtype}. Quantos valores ausentes? {df['Data'].isna().sum()}")
-    print(f"\n\n Quais são os valores únicos da coluna vendedor? {df["Vendedor"].unique()}")
     df = padronizar_vendedores(df)
-    print(f"\n\n Checando vendedores: \n{df[["Vendedor", "UF"]]}")
+    df = tratar_valores_ausentes(df)
+    df = remover_duplicatas(df)
+    df = validar_dados(df)
+    df = calcular_total(df)
+    salvar_planilha(df, planilha_limpa)
+
 
 
 
@@ -56,7 +56,7 @@ def limpar_precos(df):
     '''
     df = df.copy()
     df["Preço"] = df["Preço"].astype(str) # transforma a coluna 'Preço' em uma string;
-    df["Preço"] = df["Preço"].str.replace("R$", "", regex=False).str.strip()
+    df["Preço"] = df["Preço"].str.replace(r"R?\$", "", regex=True).str.strip()
     tem_virgula = df["Preço"].str.contains(",", regex=False) # devolve uma Series (coluna) de True se contém vírgula e False se não 
     df.loc[tem_virgula, "Preço"] = df.loc[tem_virgula, "Preço"].str.replace(".", "", regex=False) # Nas linhas que tem vírgula, na coluna preço, coloque os valore atuais sem pontos
     df["Preço"] = df["Preço"].str.replace(",", ".", regex=False)
@@ -93,6 +93,15 @@ def padronizar_vendedores(df):
 
 
 def tratar_valores_ausentes(df):
+    '''Preenche valores ausentes (NaN) nas colunas "Categoria", "Vendedor" e "UF";
+    Em "Categoria", preenche com a categoria respectiva do produto, usando o dicionário PRODUTOS_CATEGORIAS;
+    Em "Vendedor", preenche com "Não informado";
+    Em "UF", preenche com "Não informada";
+    Args:
+        df (pandas.DataFrame): O dataframe contendo as colunas "Categoria", "Produto", "Vendedor" e "UF";
+    Returns:
+        pandas.DataFrame: Uma cópia do dataframe com os valores ausentes preenchidos;
+    '''
     df = df.copy()
     df["Categoria"] = df["Categoria"].fillna(df["Produto"].map(PRODUTOS_CATEGORIAS)) # df["Produto"].map(...) cria uma coluna com a categoria que cada produto deveria ter; o fillna(...) usa essa coluna somente nas linhas onde Categoria está vazia.
     df["Vendedor"] = df["Vendedor"].fillna("Não informado") # Preenche as linhas onde "Vendedor" está vazio como "Não informado"
@@ -129,28 +138,83 @@ def remover_acentos(texto):
       return texto_sem_acentos
 
 
-
+def calcular_total(df):
+    '''Cria a coluna "Total" com o resultado da multiplicação entre as colunas "Quantidade" e "Preço";
+    Args:
+        df (pandas.DataFrame): O dataframe contendo as colunas "Quantidade" e "Preço";
+    Returns:
+        pandas.DataFrame: O dataframe com a nova coluna "Total";
+    '''
+    df = df.copy()
+    df["Total"] = df["Quantidade"] * df["Preço"]
+    return df
 
 def padronizar_categoria(texto):
-
+    '''Padroniza o nome da categoria, ignorando acentos, maiúsculas e espaços;
+    Se o nome da categoria não estiver no dicionário CATEGORIAS, apenas capitaliza o texto;
+    Args:
+        texto (str): O nome da categoria a ser padronizado; valores que não são texto (como NaN) são devolvidos sem alteração;
+        Returns:
+            str: O nome da categoria padronizado;
+    '''
     if not isinstance(texto, str): # Verifica se o valor não é texto (ex: NaN, que é um float);
         return texto # Devolve o valor como veio, evitando erro ao tentar usar métodos de texto nele;
     chave = remover_acentos(texto).strip().lower() # A palavra sem acento, sem espaços e em minúsculo;
     return CATEGORIAS.get(chave, capitalizar(texto)) # Retorna o valor da chave no dicionário; o segundo argumento é um "valor de reserva", usado quando a chave não existe no dicionário, então uma categoria não casdastrada sai formatada
 
 
+def remover_duplicatas(df):
+    '''Remove linhas idênticas em todas as colunas.'''
+    df = df.copy()
+    antes = len(df) # quantidade de linhas da planilha antes de remover duplicatas
+    df = df.drop_duplicates().reset_index(drop=True) # remove duplicatas e reseta o índice para que fique sequencial, sem manter o índice antigo como coluna;
+    print(f"Duplicatas removidas: {antes - len(df)}") # subtrai a quantidade de linhas da planilha depois de remover duplicatas da quantidade antes de remover duplicatas, mostrando quantas linhas foram removidas
+    return df
+
+def validar_dados(df):
+    '''Valida os dados das colunas "Quantidade" e "Preço", verificando se são maiores que zero;
+    Se algum valor inválido for encontrado, exibe uma mensagem no console com a quantidade de valores inválidos em cada coluna;
+    Args:
+        df (pandas.DataFrame): O dataframe contendo as colunas "Quantidade" e "Preço";
+    Returns:
+        pandas.DataFrame: Uma cópia do dataframe, sem alterações;
+    '''
+    df = df.copy()
+    quantidade_valida = (df["Quantidade"] > 0) 
+    preco_valido = (df["Preço"] > 0) 
+    quantidade_invalida = df[~quantidade_valida]
+    preco_invalido = df[~preco_valido]
+    if len(quantidade_invalida) > 0:
+        print(f"Atenção: {len(quantidade_invalida)} valores inválidos na coluna 'Quantidade':\n{quantidade_invalida}")
+    if len(preco_invalido) > 0:
+        print(f"Atenção: {len(preco_invalido)} valores inválidos na coluna 'Preço':\n{preco_invalido}")
+    return df
+
+def salvar_planilha(df, caminho):
+    '''Salva o dataframe em um arquivo Excel, criando a pasta se ela não existir.
+    Args:
+        df (pandas.DataFrame): O dataframe a ser salvo;
+        caminho (pathlib.Path): O caminho onde o arquivo será salvo;
+    '''
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="Vendas")
+        aba = writer.sheets["Vendas"]
+        for coluna in aba.columns:
+            for celula in coluna[1:]:  # pula o cabeçalho
+                if celula.is_date:
+                    celula.number_format = "DD/MM/YYYY"
+                elif coluna[0].value in ("Preço", "Total"):
+                    celula.number_format = 'R$ #,##0.00'
+            maior = max(len(str(celula.value)) for celula in coluna)
+            aba.column_dimensions[coluna[0].column_letter].width = maior + 6
+    print(f"\nPlanilha salva em: {caminho}")
 
 if __name__ == "__main__":
     main()
 
 
 #TODO:
-#(TESTES EM PRODUÇÃO) Tratar valores ausentes (Categoria via dicionário Produto → Categoria; Vendedor como "Não informado");
-#Remover duplicatas exatas (drop_duplicates, sem remover linhas que só têm vendedor diferente);
-#Criar coluna Total (Quantidade * Preço);
-#Validar dados (quantidade e preço maiores que zero) e avisar no console;
-#Salvar a planilha limpa em data/saida/ com to_excel;
-#Escrever testes para cada função nova em tests/test_main.py;
 #(opcional) Formatar o arquivo final com openpyxl: largura das colunas, moeda e data;
 #(opcional) Criar branch em inglês
 

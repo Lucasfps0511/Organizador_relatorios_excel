@@ -8,7 +8,11 @@ from main import (
     limpar_precos,
     padronizar_datas,
     padronizar_vendedores,
-    tratar_valores_ausentes
+    tratar_valores_ausentes,
+    remover_duplicatas,
+    calcular_total,
+    validar_dados,
+    salvar_planilha,
 )
 
 
@@ -89,6 +93,10 @@ def test_padronizar_textos_nao_altera_o_dataframe_original():
 
 
 # ---------- limpar_precos ----------
+
+def test_limpar_precos_cifrao_sem_R():
+    df = pd.DataFrame({"Preço": ["$80.00"]})
+    assert limpar_precos(df)["Preço"].iloc[0] == 80.0
 
 def test_limpar_precos_formatos_variados():
     df = pd.DataFrame({"Preço": ["R$ 1.234,50", "R$ 50", 3500, 3500.5]})
@@ -197,3 +205,44 @@ def test_tratar_valores_ausentes_produto_valido_sem_categoria_adiciona_categoria
     assert resultado["Produto"].iloc[0] == "Fone de Ouvido"
     assert resultado["Vendedor"].iloc[0] == "Daniel Toriyama"
     assert resultado["UF"].iloc[0] == "AC"
+
+# ---------- remover_duplicatas ----------
+def test_remover_duplicatas_mantem_vendedor_diferente():
+    df = pd.DataFrame({
+        "Produto": ["Mouse", "Mouse", "Mouse"],
+        "Vendedor": ["Ana", "Ana", "Bia"],
+    })
+    resultado = remover_duplicatas(df)
+    assert resultado["Vendedor"].tolist() == ["Ana", "Bia"]
+
+# ---------- calcular_total ----------
+def test_calcular_total():
+    df = pd.DataFrame({
+        "Quantidade": [2, 3],
+        "Preço": [10.0, 20.0],
+    })
+    resultado = calcular_total(df)
+    assert resultado["Total"].tolist() == [20.0, 60.0]
+
+
+# ---------- validar_dados ----------
+
+def test_validar_dados_avisa_valores_invalidos(capsys):
+    df = pd.DataFrame({
+        "Quantidade": [0, 2],
+        "Preço": [10.0, float("nan")],
+    })
+    resultado = validar_dados(df)
+    saida = capsys.readouterr().out
+    assert "'Quantidade'" in saida
+    assert "'Preço'" in saida
+    assert len(resultado) == 2
+
+# ---------- salvar_planilha ----------
+def test_salvar_planilha_cria_pasta_e_arquivo(tmp_path):
+    df = pd.DataFrame({"Produto": ["Mouse"], "Total": [160.0]})
+    caminho = tmp_path / "saida" / "teste.xlsx"
+    salvar_planilha(df, caminho)
+    lido = pd.read_excel(caminho)
+    assert lido["Produto"].tolist() == ["Mouse"]
+    assert lido["Total"].tolist() == [160]
