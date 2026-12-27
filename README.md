@@ -6,29 +6,13 @@ Ferramenta em Python que transforma uma planilha de vendas desorganizada em um r
 
 Planilhas preenchidas à mão costumam ter textos inconsistentes, preços em vários formatos, campos vazios e linhas repetidas, o que distorce totais e dificulta análises.
 
-| Antes                    | Depois                       |
-| ------------------------ | ---------------------------- |
-| ` notebook`            | `Notebook`                 |
-| `acessorios`           | `Acessórios`              |
-| `R$ 50` | `R$ 50,00` |                              |
-| `05/11/26`             | `05/11/2026`               |
-| `célia alves (go)`    | `Célia Alves` e UF `GO` |
-
-# Organizador de Relatórios Excel
-
-Ferramenta em Python que transforma uma planilha de vendas desorganizada em um relatório limpo, padronizado e formatado.
-
-## O problema
-
-Planilhas preenchidas à mão costumam ter textos inconsistentes, preços em vários formatos, campos vazios e linhas repetidas, o que distorce totais e dificulta análises.
-
-| Antes                    | Depois                       |
-| ------------------------ | ---------------------------- |
-| ` notebook`            | `Notebook`                 |
-| `acessorios`           | `Acessórios`              |
-| `R$ 50` | `R$ 50,00` |                              |
-| `05/11/26`             | `05/11/2026`               |
-| `célia alves (go)`    | `Célia Alves` e UF `GO` |
+| Antes                                   | Depois                       |
+| --------------------------------------- | ---------------------------- |
+| ` notebook`                           | `Notebook`                 |
+| `acessorios`                          | `Acessórios`              |
+| `R$ 50`                | `R$ 50,00` |                              |
+| `05/11/26`                            | `05/11/2026`               |
+| `célia alves (go)`                   | `Célia Alves` e UF `GO` |
 
 ## Funcionalidades
 
