@@ -119,6 +119,10 @@ def test_limpar_precos_nao_altera_o_dataframe_original():
     limpar_precos(df)
     assert df["Preço"].iloc[0] == "R$ 50"
 
+def test_limpar_precos_ponto_de_milhar_sem_centavos():
+    df = pd.DataFrame({"Preço": ["R$ 3.500", "R$ 1.234.567", 1.125]})
+    assert limpar_precos(df)["Preço"].tolist() == [3500.0, 1234567.0, 1.125]
+
 
 # ---------- padronizar_datas ----------
 

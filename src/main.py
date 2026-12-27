@@ -55,10 +55,13 @@ def limpar_precos(df):
         pandas.DataFrame: Uma cópia do dataframe com os preços limpos;
     '''
     df = df.copy()
+    era_texto = df["Preço"].map(lambda valor: isinstance(valor, str)) # Cria uma série booleana indicando quais valores eram texto antes da limpeza;
     df["Preço"] = df["Preço"].astype(str) 
     df["Preço"] = df["Preço"].str.replace(r"R?\$", "", regex=True).str.strip()
     tem_virgula = df["Preço"].str.contains(",", regex=False) 
     df.loc[tem_virgula, "Preço"] = df.loc[tem_virgula, "Preço"].str.replace(".", "", regex=False) # Com vírgula decimal, o ponto é separador de milhar
+    so_milhar = era_texto & df["Preço"].str.fullmatch(r"\d{1,3}(\.\d{3})+") # Ex.: "3.500", sem centavos
+    df.loc[so_milhar, "Preço"] = df.loc[so_milhar, "Preço"].str.replace(".", "", regex=False)
     df["Preço"] = df["Preço"].str.replace(",", ".", regex=False)
     df["Preço"] = pd.to_numeric(df["Preço"], errors="coerce") # Valores inválidos são convertidos para NaN;
     return df
